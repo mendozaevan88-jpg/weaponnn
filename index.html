@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Surveillance System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+  <header class="topbar">
+    <div>
+      <h1>Weapon Detection System</h1>
+      <p class="subtitle">Checkpoint monitor for Security Staff</p>
+    </div>
+    <div class="controls">
+      <button id="btnSettings" class="btn">Settings</button>
+      <span id="sysState" class="sys-state">System stopped</span>
+      <button id="btnStart" class="btn">Start</button>
+      <button id="btnStop" class="btn btn-dark">Stop</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- LEFT COLUMN -->
+    <section class="col">
+      <div id="statusCard" class="card status status-clear">
+        <div class="status-left">
+          <span class="small-label">CURRENT STATUS</span>
+          <div id="statusText" class="status-text">CLEAR</div>
+          <p id="statusDesc" class="status-desc">Waiting for the system to start.</p>
+        </div>
+        <div class="status-right">
+          <div id="clock" class="clock">--:--:--</div>
+          <div id="smsNote" class="sms-note"></div>
+        </div>
+      </div>
+
+      <div class="card feed-card">
+        <div class="card-head">
+          <h2>Live thermal feed</h2>
+          <span id="detSummary" class="muted-sm">YOLOv8: idle</span>
+        </div>
+        <div class="cam-bar">
+          <label for="camSelect" class="sr-only">Camera</label>
+          <select id="camSelect" aria-label="Camera source"><option value="">Default camera</option></select>
+          <button id="btnRefreshCams" class="btn btn-sm" title="Re-scan connected cameras">Refresh cameras</button>
+        </div>
+        <div class="feed" id="feed">
+          <video id="video" autoplay muted playsinline></video>
+          <canvas id="overlay"></canvas>
+          <div id="feedMsg" class="feed-msg">Press Start to open the camera</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN -->
+    <aside class="col">
+      <div class="card">
+        <h2>Evidence</h2>
+        <ul class="rows">
+          <li><span>Handgun inside person</span><b id="evGun" class="val val-muted">Not verified</b></li>
+          <li><span>Metal Detector 1</span><b id="evM1" class="val val-muted">Not detected</b></li>
+          <li><span>Metal Detector 2</span><b id="evM2" class="val val-muted">Not detected</b></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Metal detector hardware</h2>
+        <p class="muted-sm hw-note">Pulse induction detector via USB serial (Arduino / ESP32). Chrome or Edge only.</p>
+        <div class="hw-row">
+          <button id="btnSerial" class="btn btn-sm">Connect detector</button>
+          <span id="serialState" class="muted-sm">Not connected</span>
+        </div>
+        <div class="hw-row">
+          <span class="muted-sm">Test without hardware:</span>
+          <button id="simM1" class="btn btn-sm" aria-pressed="false">Detector 1</button>
+          <button id="simM2" class="btn btn-sm" aria-pressed="false">Detector 2</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Alert devices</h2>
+        <div class="leds">
+          <span class="led-item"><i id="ledG" class="led led-g"></i><span id="ledGt">Green off</span></span>
+          <span class="led-item"><i id="ledA" class="led led-a"></i><span id="ledAt">Amber off</span></span>
+          <span class="led-item"><i id="ledR" class="led led-r"></i><span id="ledRt">Red off</span></span>
+        </div>
+        <div class="siren">Siren: <b id="sirenState">Silent</b></div>
+      </div>
+
+      <div class="card">
+        <h2>Thresholds</h2>
+        <label class="slider-label" for="confRange">Detection confidence: <span id="confVal">0.60</span></label>
+        <input id="confRange" type="range" min="0.10" max="0.95" step="0.01" value="0.60">
+        <label class="slider-label" for="filterRange">Metal signal filter: <span id="filterVal">200</span> ms</label>
+        <input id="filterRange" type="range" min="0" max="1000" step="50" value="200">
+        <button id="btnSave" class="btn btn-primary btn-block">Save Thresholds</button>
+      </div>
+    </aside>
+  </main>
+
+  <section class="card events">
+    <div class="card-head">
+      <h2>Recent events</h2>
+      <button id="btnReport" class="btn">Generate Report</button>
+    </div>
+    <table>
+      <thead><tr><th>Time</th><th>Status</th><th>Handgun</th><th>Metal</th></tr></thead>
+      <tbody id="eventRows"><tr class="empty"><td colspan="4">No events yet. Start the system to begin monitoring.</td></tr></tbody>
+    </table>
+  </section>
+</div>
+
+<dialog id="settingsDlg" class="dlg">
+  <form id="settingsForm" method="dialog">
+    <div class="dlg-head"><h2>Settings</h2><button type="button" id="btnSetCancel" class="btn btn-sm">Close</button></div>
+    <div class="dlg-body">
+      <fieldset><legend>Camera</legend>
+        <label class="field">Resolution
+          <select id="setCamRes"><option>640x480</option><option>1280x720</option><option>1920x1080</option></select></label>
+        <label class="check"><input type="checkbox" id="setGray"> Thermal / grayscale view</label>
+        <label class="check"><input type="checkbox" id="setMirror"> Mirror the image</label>
+      </fieldset>
+
+      <fieldset><legend>Detection model (YOLOv8 ONNX)</legend>
+        <label class="field">Model path or URL <input id="setModelUrl" type="text"></label>
+        <label class="field">Or load a model file for this session <input id="setModelFile" type="file" accept=".onnx"></label>
+        <label class="field">Class names, in training order (comma separated) <input id="setClasses" type="text"></label>
+        <div class="two">
+          <label class="field">Person class <input id="setPersonClass" type="text"></label>
+          <label class="field">Handgun class <input id="setGunClass" type="text"></label>
+        </div>
+        <div class="two">
+          <label class="field">Input size (px) <input id="setInputSize" type="number" min="160" max="1280" step="32"></label>
+          <label class="field">Detect every (ms) <input id="setDetMs" type="number" min="30" max="2000" step="10"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="setRequireInside"> Handgun must be inside a person box to count</label>
+      </fieldset>
+
+      <fieldset><legend>Metal detector</legend>
+        <label class="field">Serial baud rate <input id="setBaud" type="number" min="1200" step="100"></label>
+        <label class="check"><input type="checkbox" id="setM2"> Use Metal Detector 2</label>
+      </fieldset>
+
+      <fieldset><legend>Alerts</legend>
+        <label class="field">Red LED turns on
+          <select id="setRedMode"><option value="metal">When any metal is detected, or on high alert</option><option value="high">Only on high alert</option></select></label>
+        <label class="field">Siren
+          <select id="setSirenMode"><option value="high">On high alert</option><option value="red">Whenever the red LED is on</option><option value="off">Off</option></select></label>
+        <label class="field">Siren volume <input id="setVolume" type="range" min="0.02" max="0.5" step="0.01"></label>
+      </fieldset>
+
+      <fieldset><legend>Notifications and log</legend>
+        <label class="field">SMS endpoint (your backend URL) <input id="setSmsUrl" type="text" placeholder="http://localhost:3000/api/sms"></label>
+        <label class="field">SMS message <input id="setSmsMsg" type="text"></label>
+        <label class="field">Events shown in the table <input id="setMaxRows" type="number" min="5" max="200"></label>
+      </fieldset>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" id="btnSetReset" class="btn">Reset to defaults</button>
+      <button type="submit" class="btn btn-primary">Save settings</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.1/dist/ort.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
